@@ -21,7 +21,7 @@ def load_image(data: bytes, allowed: set[str] | None = None) -> Image.Image:
         fmt = img.format
         img.load()
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError) as e:
-        raise ImageError(f"Không đọc được ảnh: {e}") from e
+        raise ImageError("Không đọc được ảnh (file hỏng hoặc không phải ảnh)") from e
     if allowed is not None and fmt not in allowed:
         raise ImageError(f"Định dạng {fmt} không được hỗ trợ")
     img = ImageOps.exif_transpose(img)

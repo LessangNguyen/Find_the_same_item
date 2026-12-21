@@ -10,3 +10,4 @@
 4. **Danh mục tìm kiếm** = `subCategory`, gộp nhóm < 50 ảnh vào "Others". Nhãn đúng khi đánh giá = `articleType`.
 5. **PyTorch** bản CUDA 12.1 (RTX 3060) -> so sánh 3 model trên toàn bộ/tập lớn.
 6. **OpenMP**: torch + faiss-cpu tr�n Windows c�ng n?p runtime OpenMP g�y l?i OMP #15 l�m ch?t process ? l?n search d?u. �?t KMP_DUPLICATE_LIB_OK=TRUE trong ackend/app/config.py v� aiss.omp_set_num_threads(1). ��y l� c�ch x? l� ph? bi?n; k?t qu? d� ki?m tra b?ng test + d�nh gi� (s? li?u ?n d?nh).
+7. **Test tr�nh duy?t**: c�ng c? browser c?a agent kh�ng k?t n?i du?c Chrome n�n d�ng Playwright + Edge headless c� s?n (scripts/e2e_browser.py).

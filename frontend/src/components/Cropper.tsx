@@ -41,7 +41,7 @@ export default function Cropper({ src, onChange }: Props) {
   return (
     <div>
       <ReactCrop crop={crop} onChange={(c) => setCrop(c)} onComplete={(c) => setDone(c)} keepSelection>
-        <img ref={img} src={src} alt="Ảnh cần tìm" className="max-h-80 max-w-full rounded-lg" data-testid="preview" />
+        <img ref={img} src={src} alt="Ảnh cần tìm" className="h-72 w-auto max-w-full rounded-lg object-contain" data-testid="preview" />
       </ReactCrop>
       <p className="mt-2 text-xs text-gray-500">
         {done && done.width >= 8 ? "Sẽ tìm theo vùng đã chọn." : "Kéo chuột trên ảnh để chọn vùng cần tìm (tuỳ chọn)."}

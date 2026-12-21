@@ -1,15 +1,11 @@
-# PROGRESS
+﻿# PROGRESS
 
-## Đã xong
-- GĐ0: khảo sát máy, PLAN.md, DECISIONS.md, .gitignore, git init, venv (Py3.10 + torch 2.5.1 CUDA 12.1)
-- GĐ1: `scripts/ingest_hf.py` (chạy thử 2000 ảnh OK: 1993 hợp lệ, 7 trùng)
-- GĐ2: Embedder 3 model, build_embeddings (checkpoint), build_index; thử với siglip2 trên 2000 ảnh
-- GĐ4: backend FastAPI (`backend/app`), GĐ6: 26 pytest pass
-- GĐ5: frontend React/Vite/TS/Tailwind, `npm run build` không lỗi TS
+## Đã xong (tất cả giai đoạn)
+- GĐ0 khảo sát + PLAN/DECISIONS; GĐ1 ingest full: 44.072 -> 43.294 ảnh sạch, 30 danh mục
+- GĐ2 embedding + FAISS cho 3 model (index đủ 43.294 vector)
+- GĐ3 đánh giá thật -> EVALUATION.md, chọn SigLIP2 (.env EMBEDDER=siglip2)
+- GĐ4 backend, GĐ5 frontend, GĐ6: 26 pytest pass, build TS sạch, E2E trình duyệt (Edge headless qua Playwright, scripts/e2e_browser.py) pass, screenshot trong docs/
+- GĐ7 run.ps1, run.sh, Dockerfile, docker-compose.yml, README.md
 
-## Đang làm
-- Smoke test server với dữ liệu thật 2000 ảnh; sau đó ingest FULL + embedding 3 model + đánh giá
-
-## Việc tiếp theo
-- Đánh giá (GĐ3) trên full, chọn model, EVALUATION.md
-- Test trình duyệt + screenshot (GĐ6), đóng gói run.ps1/run.sh/Docker/README (GĐ7)
+## Chưa kiểm chứng
+- Docker (máy không có Docker), run.sh (Windows), run.ps1 chưa chạy từ môi trường trống (đã chạy từng bước thủ công)
