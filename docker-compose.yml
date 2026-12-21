@@ -1,0 +1,28 @@
+# CHƯA ĐƯỢC TEST: máy phát triển không có Docker.
+# Cần có sẵn data/ và artifacts/ (chạy pipeline trước, hoặc chạy service `pipeline` bên dưới).
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - EMBEDDER=${EMBEDDER:-siglip2}
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - hf-cache:/app/.hf
+
+  # docker compose --profile pipeline run --rm pipeline
+  pipeline:
+    build: .
+    profiles: ["pipeline"]
+    environment:
+      - EMBEDDER=${EMBEDDER:-siglip2}
+    volumes:
+      - ./data:/app/data
+      - ./artifacts:/app/artifacts
+      - hf-cache:/app/.hf
+    entrypoint: ["sh", "-c", "python scripts/ingest_hf.py && python scripts/build_embeddings.py --model $$EMBEDDER && python scripts/build_index.py --model $$EMBEDDER"]
+
+volumes:
+  hf-cache:
