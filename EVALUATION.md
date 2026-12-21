@@ -53,4 +53,8 @@ Viền xanh dương = query, xanh lá = đúng articleType, đỏ = sai (4 ví d
 
 ## Nhận xét
 
-<!--COMMENTS-->
+- **SigLIP2 thắng ở mọi chỉ số** (mAP@10 0,814) và bền nhất khi bị cắt/đổi sáng (giảm ~5 điểm); CLIP B/32 giảm mạnh nhất (~13 điểm khi cắt hoặc đổi sáng). DINOv2 đứng giữa, chậm nhất (9,6 ms/ảnh để embed).
+- Cả ba đều chịu xoay ±15° tốt (giảm dưới 1 điểm).
+- Độ trễ đo trên RTX 3060, fp16, từng ảnh một; FAISS chạy 1 luồng trên 43.294 vector mất ~4–7 ms. Tổng dưới 16 ms/query, chưa tính I/O HTTP.
+- Giới hạn của phép đo: ảnh query lấy từ chính kho (đã loại chính nó), nên các sản phẩm gần như giống hệt nhau trong kho (cùng mẫu, khác góc chụp) làm điểm cao hơn so với ảnh người dùng chụp ngoài đời. Nhãn "đúng" là articleType nên các loại gần nghĩa (vd. Tshirts vs Tops, Casual Shoes vs Sports Shoes) bị tính sai dù trông khá giống – xem ví dụ sai ở trên.
+- Máy có GPU nên đánh giá trên toàn bộ kho (không cần tập con 5000 ảnh).
