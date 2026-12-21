@@ -1,0 +1,9 @@
+data/
+artifacts/
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.env
+frontend/dist/
+.pytest_cache/

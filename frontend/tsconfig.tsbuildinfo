@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/cropper.tsx","./src/components/productcard.tsx","./src/components/productmodal.tsx","./src/components/uploader.tsx","./vite.config.ts"],"version":"5.6.3"}
