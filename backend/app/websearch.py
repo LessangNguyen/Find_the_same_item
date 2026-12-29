@@ -15,15 +15,17 @@ from .indexing import SearchIndex
 
 COLORS = ["black", "white", "red", "blue", "green", "yellow", "pink", "purple", "orange", "brown", "grey", "beige"]
 ITEMS = [
-    "sneakers running shoes", "sport shoes", "leather dress shoes", "sandals", "boots",
+    "high top basketball sneakers", "low top retro sneakers", "running athletic shoes",
+    "leather dress shoes", "loafers", "sandals", "boots",
     "t-shirt", "polo shirt", "button shirt", "hoodie sweatshirt", "jacket coat",
     "jeans", "trousers pants", "shorts", "dress", "skirt",
     "handbag purse", "backpack", "wallet", "watch", "sunglasses", "cap hat", "belt",
 ]
+BRANDS = ["Nike", "Air Jordan", "Adidas", "New Balance", "Puma", "Converse", "Vans", "Asics", "Reebok"]
 MAX_CANDIDATES = 60
 
 
-def _top_colors(embedder, vec: np.ndarray, k: int = 2) -> list[str]:
+def _top_colors(embedder, vec: np.ndarray) -> list[str]:
     c_vecs = embedder.embed_texts([f"{c} color" for c in COLORS])
     if c_vecs is None:
         return []
@@ -33,6 +35,17 @@ def _top_colors(embedder, vec: np.ndarray, k: int = 2) -> list[str]:
     if len(ranked) > 1 and ranked[1][1] >= ranked[0][1] - 0.03:
         out.append(ranked[1][0])
     return out
+
+
+def _guess_brand(embedder, vec: np.ndarray) -> str:
+    b_vecs = embedder.embed_texts([f"a {b} product" for b in BRANDS])
+    if b_vecs is None:
+        return ""
+    scores = (b_vecs @ vec).tolist()
+    best_i = int(np.argmax(scores))
+    # Chỉ gắn tên hãng nếu điểm trội hơn rõ rệt so với mức trung bình
+    avg = sum(scores) / len(scores)
+    return BRANDS[best_i] if scores[best_i] - avg >= 0.025 else ""
 
 
 def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query: str = "") -> str:
@@ -50,7 +63,9 @@ def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query:
     i_vecs = embedder.embed_texts([f"a product photo of {it}" for it in ITEMS])
     if cols and i_vecs is not None:
         it = ITEMS[int(np.argmax(i_vecs @ vec))]
-        return f"{' '.join(cols)} {it}"
+        brand = _guess_brand(embedder, vec)
+        parts = [p for p in (brand, *cols, it) if p]
+        return " ".join(parts)
     ids, _ = index.search(vec, "all", 1)
     if len(ids):
         r = conn.execute("SELECT colour, article_type FROM products WHERE id=?", (int(ids[0]),)).fetchone()
