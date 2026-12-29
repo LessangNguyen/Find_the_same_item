@@ -15,7 +15,8 @@ from .indexing import SearchIndex
 
 COLORS = ["black", "white", "red", "blue", "green", "yellow", "pink", "purple", "orange", "brown", "grey", "beige", "silver", "gold"]
 ITEMS = [
-    "high top basketball sneakers", "high top canvas sneakers", "low top retro sneakers", "running athletic sneakers",
+    "high top basketball sneakers", "high top canvas sneakers", "low top leather sneakers",
+    "air cushioned running sneakers", "mesh running shoes",
     "leather dress shoes", "loafers", "sandals", "boots",
     "t-shirt", "polo shirt", "button shirt", "hoodie sweatshirt", "denim jacket", "leather jacket", "winter coat",
     "jeans", "trousers pants", "shorts", "dress", "skirt",
