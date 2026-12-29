@@ -20,8 +20,13 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        app.state.conn = conn or db.connect(config.DB_PATH)
-        app.state.index = index or SearchIndex()
+        app.state.conn = conn or (db.connect(config.DB_PATH) if config.DB_PATH.exists() else None)
+        if index is not None:
+            app.state.index = index
+        elif (config.index_dir() / "meta.json").exists():
+            app.state.index = SearchIndex()
+        else:
+            app.state.index = None
         if embedder is not None:
             app.state.embedder = embedder
         else:
@@ -38,8 +43,10 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
 
     @app.get("/api/health")
     def health():
+        idx = S("index")
         return {"status": "ok", "model": S("embedder").name, "device": S("embedder").device,
-                "products": S("index").meta["total"], "categories": len(S("index").categories),
+                "products": idx.meta["total"] if idx else 0,
+                "categories": len(idx.categories) if idx else 0,
                 "remove_bg_available": bgremove.available(), "remove_bg_default": config.REMOVE_BG_DEFAULT,
                 "web_search_available": bool(config.SERPAPI_KEY)}
 

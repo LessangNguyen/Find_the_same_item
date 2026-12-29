@@ -38,7 +38,7 @@ def _top_colors(embedder, vec: np.ndarray) -> list[str]:
     return out
 
 
-def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query: str = "",
+def build_query(embedder, vec: np.ndarray, conn=None, index: SearchIndex | None = None, user_query: str = "",
                 img: Image.Image | None = None) -> str:
     """Tạo câu query Google Images: giữ từ khoá người dùng; nếu trống ưu tiên VLM (nhận diện đúng mẫu), fallback về SigLIP2."""
     uq = user_query.strip()
@@ -65,11 +65,12 @@ def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query:
         # Tránh lặp màu nếu item đã có màu/chất liệu (vd silver + stainless steel)
         used = [c for c in cols if c not in it]
         return " ".join([*used, it])
-    ids, _ = index.search(vec, "all", 1)
-    if len(ids):
-        r = conn.execute("SELECT colour, article_type FROM products WHERE id=?", (int(ids[0]),)).fetchone()
-        if r:
-            return " ".join(x for x in (r["colour"], r["article_type"]) if x)
+    if index is not None and conn is not None:
+        ids, _ = index.search(vec, "all", 1)
+        if len(ids):
+            r = conn.execute("SELECT colour, article_type FROM products WHERE id=?", (int(ids[0]),)).fetchone()
+            if r:
+                return " ".join(x for x in (r["colour"], r["article_type"]) if x)
     return "fashion product"
 
 

@@ -11,14 +11,6 @@ if [ ! -d .venv ]; then
   $PY -m pip install -U pip
   .venv/bin/pip install -r requirements.txt
 fi
-if [ ! -d artifacts/index ]; then
-  echo "Chưa có dữ liệu/index. Chạy pipeline..."
-  M=$(grep -E '^EMBEDDER=' .env 2>/dev/null | cut -d= -f2 || true)
-  M="${M:-siglip2}"
-  $PY scripts/ingest_hf.py
-  $PY scripts/build_embeddings.py --model "$M"
-  $PY scripts/build_index.py --model "$M"
-fi
 if [ ! -f frontend/dist/index.html ]; then
   (cd frontend && npm install && npm run build)
 fi
