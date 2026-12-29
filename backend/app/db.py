@@ -20,14 +20,16 @@ CREATE TABLE IF NOT EXISTS products (
     image_path TEXT NOT NULL, -- tương đối so với DATA_DIR
     thumb_path TEXT NOT NULL,
     hash TEXT UNIQUE,
-    source TEXT
+    source TEXT,
+    phash TEXT                -- dHash 64 bit (hex) để nhận diện bản gần trùng
 );
+CREATE TABLE IF NOT EXISTS removed (id TEXT, reason TEXT, kept_id INTEGER);
 CREATE INDEX IF NOT EXISTS idx_products_category ON products(category);
 """
 
 COLUMNS = ["id", "name", "gender", "master_category", "sub_category", "category",
            "article_type", "colour", "season", "year", "usage", "image_path",
-           "thumb_path", "hash", "source"]
+           "thumb_path", "hash", "source", "phash"]
 
 
 def connect(path: Path) -> sqlite3.Connection:

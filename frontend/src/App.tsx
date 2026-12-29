@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getCategories, getSamples, searchImage } from "./api";
+import { getCategories, getHealth, getSamples, searchImage } from "./api";
 import Cropper from "./components/Cropper";
 import ProductCard from "./components/ProductCard";
 import ProductModal from "./components/ProductModal";
@@ -17,6 +17,8 @@ export default function App() {
   const [samples, setSamples] = useState<Product[]>([]);
   const [category, setCategory] = useState("auto");
   const [topK, setTopK] = useState(20);
+  const [removeBg, setRemoveBg] = useState(false);
+  const [bgAvailable, setBgAvailable] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resp, setResp] = useState<SearchResponse | null>(null);
@@ -27,6 +29,12 @@ export default function App() {
   useEffect(() => {
     getCategories().then(setCategories).catch((e: Error) => setError(e.message));
     getSamples().then(setSamples).catch(() => undefined);
+    getHealth()
+      .then((h) => {
+        setRemoveBg(h.remove_bg_default);
+        setBgAvailable(h.remove_bg_available);
+      })
+      .catch(() => undefined);
   }, []);
 
   const pick = useCallback((f: File) => {
@@ -62,7 +70,7 @@ export default function App() {
     setError("");
     try {
       const cropped = getCrop.current ? await getCrop.current() : null;
-      const r = await searchImage(cropped ?? file, category, topK);
+      const r = await searchImage(cropped ?? file, category, topK, removeBg);
       setResp(r);
       setColour("");
       setGender("");
@@ -134,6 +142,22 @@ export default function App() {
                 </option>
               ))}
             </select>
+            <label className="mt-4 flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                data-testid="removebg"
+                className="mt-1"
+                checked={removeBg}
+                disabled={!bgAvailable}
+                onChange={(e) => setRemoveBg(e.target.checked)}
+              />
+              <span>
+                <span className="font-medium">Xoá nền</span> trước khi tìm
+                <span className="block text-xs text-gray-500">
+                  Hữu ích với ảnh chụp thật có nền lộn xộn; chậm hơn ~1 giây.
+                </span>
+              </span>
+            </label>
             <button
               data-testid="search"
               disabled={!file || loading}
@@ -167,7 +191,7 @@ export default function App() {
                 Danh mục: {resp.category_used}
                 {resp.auto && ` (tự động · ${(resp.auto.vote_ratio * 100).toFixed(0)}% phiếu)`}
               </span>
-              <span className="text-gray-500">{resp.took_ms} ms</span>
+              <span className="text-gray-500">{resp.took_ms} ms{resp.remove_bg ? " · đã xoá nền" : ""}</span>
               <div className="ml-auto flex gap-2">
                 <select className="rounded-lg border px-2 py-1" value={colour} onChange={(e) => setColour(e.target.value)} data-testid="colour">
                   <option value="">Mọi màu</option>

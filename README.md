@@ -93,23 +93,38 @@ giay1.jpg,Shoes,Giày chạy bộ,Black,Women
 
 ## Dữ liệu
 
-Dataset: [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small) (bản thu nhỏ của *Fashion Product Images Dataset*, Param Aggarwal, Kaggle; dữ liệu gốc từ Myntra). Dự án dùng dataset này thay vì `ceyda/fashion-products-small` vì dataset đó thiếu cột `articleType`, màu và tên sản phẩm (xem `DECISIONS.md`).
+Ghép hai nguồn theo `id` (ép về `int`):
+- Ảnh + `gender`, `masterCategory`, `subCategory`: [`ceyda/fashion-products-small`](https://huggingface.co/datasets/ceyda/fashion-products-small) (42.700 ảnh)
+- `articleType`, `baseColour`, `productDisplayName`, `season`, `year`, `usage`: [`ashraq/fashion-product-images-small`](https://huggingface.co/datasets/ashraq/fashion-product-images-small)
 
-Làm sạch: 44.072 → **43.294** ảnh (loại ảnh hỏng, thiếu nhãn, trùng theo hash điểm ảnh). Danh mục = `subCategory`, nhóm dưới 50 ảnh gộp vào `Others` → 30 danh mục.
+Bản ghi không ghép được bị bỏ (274 bản ghi), không tự bịa metadata → còn **42.426** sản phẩm sạch (30 danh mục, gộp nhóm < 50 ảnh vào `Others`).
 
-**Giấy phép:** dataset gốc trên Kaggle ghi giấy phép CC0 1.0 (public domain); trang Hugging Face của bản thu nhỏ không nêu giấy phép riêng. Hãy tự kiểm tra lại điều khoản trước khi dùng cho mục đích thương mại. Ảnh thuộc sản phẩm của các thương hiệu tương ứng. Model: SigLIP2 (Apache-2.0), CLIP (MIT), DINOv2 (Apache-2.0).
+**Giấy phép:** dataset gốc trên Kaggle (*Fashion Product Images Dataset*, Param Aggarwal) ghi CC0 1.0 (public domain); trang Hugging Face của hai bản thu nhỏ không nêu giấy phép riêng. Hãy tự kiểm tra lại điều khoản trước khi dùng cho mục đích thương mại. Model: SigLIP2 (Apache-2.0), CLIP (MIT), DINOv2 (Apache-2.0), U2Net/`rembg` (Apache-2.0 / MIT).
 
 ## Kết quả đánh giá
 
-1000 ảnh query phân tầng (seed 42), tìm trên toàn bộ 43.294 ảnh, đúng = cùng `articleType`, loại chính query (chi tiết, bảng độ bền và ảnh ví dụ trong [EVALUATION.md](EVALUATION.md)):
+Chia 2 tập **không trùng nhau**, phân tầng theo danh mục (seed 42): **validation 500** để chọn model & quyết định xoá nền; **test 500** chạy một lần duy nhất. Chính ảnh query và các bản gần trùng (dHash Hamming ≤ 4) bị loại khỏi kết quả và khỏi `R` khi tính mAP.
 
-| Model | P@5 | P@10 | mAP@10 | Tổng/query |
+| Model (validation, 500 query) | P@5 | P@10 | mAP@10 | Tổng/query |
 |---|---|---|---|---|
-| **SigLIP2 base (mặc định)** | 0.866 | 0.854 | 0.814 | 12.7 ms |
-| DINOv2 base | 0.840 | 0.825 | 0.780 | 15.8 ms |
-| CLIP B/32 | 0.804 | 0.796 | 0.742 | 8.9 ms |
+| **SigLIP2 base (mặc định)** | 0.874 | 0.857 | 0.821 | 13.2 ms |
+| DINOv2 base | 0.835 | 0.818 | 0.778 | 16.0 ms |
+| CLIP B/32 | 0.793 | 0.771 | 0.714 | 12.5 ms |
 
-Đo trên RTX 3060 (fp16).
+Trên tập **test** (500 query, `siglip2`): **P@5 = 0.877 | P@10 = 0.864 | mAP@10 = 0.823**.
+
+**Xoá nền (`rembg`/U2Net):** trên ảnh query ghép vào nền ngẫu nhiên, xoá nền cải thiện mAP@10 trên validation từ 0.777 → **0.799** (test: 0.757 → 0.762) nên được bật mặc định (`REMOVE_BG_DEFAULT=true` trong `.env`, tắt/bật ngay trên UI). Model U2Net tải về `artifacts/u2net/` (`U2NET_HOME`). Chi tiết và ảnh ví dụ trong [EVALUATION.md](EVALUATION.md).
+
+## Đánh giá ảnh chụp thực tế
+
+Đặt ảnh chụp thật vào `data/real_photos/` (chia thư mục con theo `articleType`, hoặc tạo `labels.csv` gồm `filename,article_type`) rồi chạy:
+
+```powershell
+.\.venv\Scripts\python scripts\eval_real_photos.py --list-types   # xem danh sách nhãn
+.\.venv\Scripts\python scripts\eval_real_photos.py                # so sánh có/không xoá nền
+```
+
+Nếu thư mục trống, script sẽ thông báo và bỏ qua. Kết quả lưu tại `artifacts/real_photos/`.
 
 ## Hạn chế
 

@@ -35,6 +35,8 @@ export interface SearchResponse {
   results: Product[];
   model: string;
   took_ms: number;
+  remove_bg?: boolean;
+  remove_bg_ms?: number | null;
 }
 
 export interface Filters {

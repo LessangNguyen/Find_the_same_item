@@ -9,6 +9,7 @@ os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 ROOT = Path(__file__).resolve().parents[2]
+os.environ.setdefault("U2NET_HOME", str(ROOT / "artifacts" / "u2net"))  # model rembg nằm trong dự án
 
 
 def _load_dotenv() -> None:
@@ -39,6 +40,7 @@ THUMBS_DIR = DATA_DIR / "thumbs"
 FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", ROOT / "frontend" / "dist"))
 
 EMBEDDER = os.getenv("EMBEDDER", "siglip2")  # siglip2 | clip | dinov2
+REMOVE_BG_DEFAULT = os.getenv("REMOVE_BG_DEFAULT", "false").lower() in ("1", "true", "yes")
 MAX_UPLOAD_MB = 10
 ALLOWED_TYPES = {"JPEG", "PNG", "WEBP"}
 AUTO_NEIGHBORS = 20

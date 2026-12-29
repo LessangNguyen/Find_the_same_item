@@ -9,7 +9,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db, imageio, search as svc
+from . import bgremove, config, db, imageio, search as svc
 from .indexing import SearchIndex
 
 MAX_BYTES = config.MAX_UPLOAD_MB * 1024 * 1024
@@ -37,7 +37,8 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
     @app.get("/api/health")
     def health():
         return {"status": "ok", "model": S("embedder").name, "device": S("embedder").device,
-                "products": S("index").meta["total"], "categories": len(S("index").categories)}
+                "products": S("index").meta["total"], "categories": len(S("index").categories),
+                "remove_bg_available": bgremove.available(), "remove_bg_default": config.REMOVE_BG_DEFAULT}
 
     @app.get("/api/categories")
     def categories():
@@ -66,7 +67,8 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
 
     @app.post("/api/search")
     async def search_api(file: UploadFile = File(...), category: str = Form("auto"),
-                         top_k: int = Form(20, ge=1, le=config.MAX_TOP_K)):
+                         top_k: int = Form(20, ge=1, le=config.MAX_TOP_K),
+                         remove_bg: bool | None = Form(None)):
         t0 = time.perf_counter()
         data = await file.read(MAX_BYTES + 1)
         if not data:
@@ -81,6 +83,17 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
         cats = S("index").categories
         if category not in ("auto", "all") and category not in cats:
             raise HTTPException(400, f"Danh mục không tồn tại: {category}")
+        use_bg = config.REMOVE_BG_DEFAULT if remove_bg is None else remove_bg
+        bg_ms = None
+        if use_bg:
+            if not bgremove.available():
+                raise HTTPException(503, "Chưa cài rembg nên không xoá nền được.")
+            tb = time.perf_counter()
+            try:
+                img = bgremove.remove_background(img)
+            except Exception as e:  # noqa: BLE001
+                raise HTTPException(500, f"Xoá nền thất bại: {type(e).__name__}")
+            bg_ms = round((time.perf_counter() - tb) * 1000, 1)
         vec = S("embedder").embed_image(img)
         auto = None
         used = category
@@ -97,6 +110,8 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
             "model": S("embedder").name,
             "took_ms": round((time.perf_counter() - t0) * 1000, 1),
             "score_type": "cosine",
+            "remove_bg": use_bg,
+            "remove_bg_ms": bg_ms,
         }
 
     @app.get("/api/products")

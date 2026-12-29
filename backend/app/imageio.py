@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import io
 
+import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 THUMB_SIZE = 320
@@ -50,3 +51,12 @@ def limit_size(img: Image.Image) -> Image.Image:
         img = img.copy()
         img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
     return img
+
+
+def dhash(img: Image.Image) -> str:
+    """dHash 64 bit (hex 16 ký tự). Khoảng cách Hamming nhỏ (<=4) = ảnh gần như trùng."""
+    g = img.convert("L").resize((9, 8), Image.LANCZOS)
+    a = np.asarray(g, dtype="int16")
+    bits = (a[:, :-1] > a[:, 1:]).ravel()
+    s = "".join("1" if b else "0" for b in bits)
+    return f"{int(s, 2):016x}"

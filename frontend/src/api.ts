@@ -24,10 +24,14 @@ export const getSimilar = (id: number, topK = 12) =>
     parse<{ product: Product; results: Product[] }>(r)
   );
 
-export function searchImage(file: Blob, category: string, topK: number): Promise<SearchResponse> {
+export const getHealth = () =>
+  fetch("/api/health").then((r) => parse<{ remove_bg_available: boolean; remove_bg_default: boolean }>(r));
+
+export function searchImage(file: Blob, category: string, topK: number, removeBg: boolean): Promise<SearchResponse> {
   const fd = new FormData();
   fd.append("file", file, (file as File).name || "query.png");
   fd.append("category", category);
   fd.append("top_k", String(topK));
+  fd.append("remove_bg", removeBg ? "true" : "false");
   return fetch("/api/search", { method: "POST", body: fd }).then((r) => parse<SearchResponse>(r));
 }

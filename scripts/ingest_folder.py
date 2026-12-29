@@ -63,11 +63,11 @@ def main() -> None:
             imageio.make_thumb(img).save(config.THUMBS_DIR / f"{pid}.jpg", quality=85)
             conn.execute(
                 "INSERT INTO products (id,name,gender,master_category,sub_category,category,article_type,colour,"
-                "season,year,usage,image_path,thumb_path,hash,source) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "season,year,usage,image_path,thumb_path,hash,source,phash) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, row.get("name") or path.stem, row.get("gender"), None, cat, cat,
                  row.get("article_type") or cat, row.get("colour"), row.get("season"),
                  int(row["year"]) if (row.get("year") or "").isdigit() else None, row.get("usage"),
-                 f"images/{pid}.jpg", f"thumbs/{pid}.jpg", h, "folder"))
+                 f"images/{pid}.jpg", f"thumbs/{pid}.jpg", h, "folder", imageio.dhash(img)))
             stats["ok"] += 1
     conn.commit()
     # Không gộp lại danh mục nhỏ vào Others cho dữ liệu tự thêm (giữ nguyên danh mục bạn đặt)
