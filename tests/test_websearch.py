@@ -45,3 +45,4 @@ def test_search_web_reranks_by_cosine(client, monkeypatch):
     assert j["results"][0]["title"] == "Red Shoe"
     assert j["results"][0]["score"] >= j["results"][1]["score"]
     assert j["results"][0]["source_url"] == "https://shop/2"
+

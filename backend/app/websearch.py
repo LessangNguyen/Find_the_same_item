@@ -20,17 +20,37 @@ ITEMS = [
     "jeans", "trousers pants", "shorts", "dress", "skirt",
     "handbag purse", "backpack", "wallet", "watch", "sunglasses", "cap hat", "belt",
 ]
-MAX_CANDIDATES = 32
+MAX_CANDIDATES = 60
 
 
-def guess_query(embedder, vec: np.ndarray, conn, index: SearchIndex) -> str:
-    """Đoán từ khoá tiếng Anh ngắn gọn từ ảnh để tìm trên Google Images."""
+def _top_colors(embedder, vec: np.ndarray, k: int = 2) -> list[str]:
     c_vecs = embedder.embed_texts([f"{c} color" for c in COLORS])
+    if c_vecs is None:
+        return []
+    scores = (c_vecs @ vec).tolist()
+    ranked = sorted(zip(COLORS, scores), key=lambda t: -t[1])
+    out = [ranked[0][0]]
+    if len(ranked) > 1 and ranked[1][1] >= ranked[0][1] - 0.03:
+        out.append(ranked[1][0])
+    return out
+
+
+def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query: str = "") -> str:
+    """Tạo câu query Google Images: giữ từ khoá người dùng, nếu ngắn (<=2 từ) thì ghép thêm màu đoán từ ảnh."""
+    uq = user_query.strip()
+    if uq:
+        words = uq.lower().split()
+        if len(words) <= 2:
+            cols = [c for c in _top_colors(embedder, vec) if c not in words]
+            if cols:
+                return f"{uq} {' '.join(cols)}"
+        return uq
+
+    cols = _top_colors(embedder, vec)
     i_vecs = embedder.embed_texts([f"a product photo of {it}" for it in ITEMS])
-    if c_vecs is not None and i_vecs is not None:
-        c = COLORS[int(np.argmax(c_vecs @ vec))]
+    if cols and i_vecs is not None:
         it = ITEMS[int(np.argmax(i_vecs @ vec))]
-        return f"{c} {it}"
+        return f"{' '.join(cols)} {it}"
     ids, _ = index.search(vec, "all", 1)
     if len(ids):
         r = conn.execute("SELECT colour, article_type FROM products WHERE id=?", (int(ids[0]),)).fetchone()
@@ -66,7 +86,7 @@ def search_web(embedder, query_vec: np.ndarray, query_text: str, api_key: str, t
         return []
 
     urls = [x.get("thumbnail") or x.get("original") for x in raw]
-    with ThreadPoolExecutor(max_workers=12) as ex:
+    with ThreadPoolExecutor(max_workers=16) as ex:
         imgs = list(ex.map(_fetch_one, urls))
 
     valid = [(x, im) for x, im in zip(raw, imgs) if im is not None]
@@ -86,3 +106,4 @@ def search_web(embedder, query_vec: np.ndarray, query_text: str, api_key: str, t
         }
         for (x, _), s in ranked
     ]
+

@@ -41,6 +41,9 @@ class ColourEmbedder:
     def embed_images(self, imgs):
         return np.stack([self.embed_image(i) for i in imgs])
 
+    def embed_texts(self, texts):
+        return None
+
 
 def make_img(colour, seed=0, size=(96, 96)):
     rng = np.random.default_rng(seed)

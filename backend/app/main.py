@@ -132,7 +132,7 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
         img, use_bg, bg_ms = _maybe_remove_bg(img, remove_bg)
         emb = S("embedder")
         vec = emb.embed_image(img)
-        q = query.strip() or websearch.guess_query(emb, vec, S("conn"), S("index"))
+        q = websearch.build_query(emb, vec, S("conn"), S("index"), query)
         try:
             results = websearch.search_web(emb, vec, q, config.SERPAPI_KEY, top_k)
         except Exception as e:  # noqa: BLE001
