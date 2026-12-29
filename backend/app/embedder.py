@@ -86,3 +86,20 @@ class Embedder:
 
     def embed_image(self, image: Image.Image) -> np.ndarray:
         return self.embed_images([image])[0]
+
+    @torch.inference_mode()
+    def embed_texts(self, texts: list[str]) -> np.ndarray | None:
+        """Tính vector L2-norm cho danh sách text (chỉ siglip2/clip; dinov2 trả None)."""
+        if self.key not in ("siglip2", "clip") or not texts:
+            return None
+        from transformers import AutoTokenizer
+
+        if not hasattr(self, "_tokenizer"):
+            self._tokenizer = AutoTokenizer.from_pretrained(self.name)
+        kw = {"padding": "max_length", "max_length": 64, "truncation": True} if self.key == "siglip2" else {"padding": True, "truncation": True}
+        inp = self._tokenizer(texts, return_tensors="pt", **kw).to(self.device)
+        out = self.model.get_text_features(**inp)
+        if not isinstance(out, torch.Tensor):
+            out = out.pooler_output
+        f = torch.nn.functional.normalize(out.float(), dim=-1)
+        return f.cpu().numpy().astype("float32")

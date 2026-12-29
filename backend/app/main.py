@@ -9,7 +9,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import bgremove, config, db, imageio, search as svc
+from . import bgremove, config, db, imageio, search as svc, websearch
 from .indexing import SearchIndex
 
 MAX_BYTES = config.MAX_UPLOAD_MB * 1024 * 1024
@@ -38,7 +38,8 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
     def health():
         return {"status": "ok", "model": S("embedder").name, "device": S("embedder").device,
                 "products": S("index").meta["total"], "categories": len(S("index").categories),
-                "remove_bg_available": bgremove.available(), "remove_bg_default": config.REMOVE_BG_DEFAULT}
+                "remove_bg_available": bgremove.available(), "remove_bg_default": config.REMOVE_BG_DEFAULT,
+                "web_search_available": bool(config.SERPAPI_KEY)}
 
     @app.get("/api/categories")
     def categories():
@@ -65,35 +66,41 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
                 out.append(db.row_to_dict(r))
         return out
 
-    @app.post("/api/search")
-    async def search_api(file: UploadFile = File(...), category: str = Form("auto"),
-                         top_k: int = Form(20, ge=1, le=config.MAX_TOP_K),
-                         remove_bg: bool | None = Form(None)):
-        t0 = time.perf_counter()
+    async def _read_upload(file: UploadFile):
         data = await file.read(MAX_BYTES + 1)
         if not data:
             raise HTTPException(400, "File rỗng.")
         if len(data) > MAX_BYTES:
             raise HTTPException(413, f"Ảnh vượt quá {config.MAX_UPLOAD_MB} MB.")
         try:
-            img = imageio.load_image(data, config.ALLOWED_TYPES)
+            return imageio.load_image(data, config.ALLOWED_TYPES)
         except imageio.ImageError as e:
             code = 415 if "không được hỗ trợ" in str(e) else 400
             raise HTTPException(code, f"{e}. Chỉ nhận JPG, PNG, WEBP hợp lệ.")
+
+    def _maybe_remove_bg(img, remove_bg: bool | None):
+        use_bg = config.REMOVE_BG_DEFAULT if remove_bg is None else remove_bg
+        if not use_bg:
+            return img, False, None
+        if not bgremove.available():
+            raise HTTPException(503, "Chưa cài rembg nên không xoá nền được.")
+        tb = time.perf_counter()
+        try:
+            out = bgremove.remove_background(img)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(500, f"Xoá nền thất bại: {type(e).__name__}")
+        return out, True, round((time.perf_counter() - tb) * 1000, 1)
+
+    @app.post("/api/search")
+    async def search_api(file: UploadFile = File(...), category: str = Form("auto"),
+                         top_k: int = Form(20, ge=1, le=config.MAX_TOP_K),
+                         remove_bg: bool | None = Form(None)):
+        t0 = time.perf_counter()
+        img = await _read_upload(file)
         cats = S("index").categories
         if category not in ("auto", "all") and category not in cats:
             raise HTTPException(400, f"Danh mục không tồn tại: {category}")
-        use_bg = config.REMOVE_BG_DEFAULT if remove_bg is None else remove_bg
-        bg_ms = None
-        if use_bg:
-            if not bgremove.available():
-                raise HTTPException(503, "Chưa cài rembg nên không xoá nền được.")
-            tb = time.perf_counter()
-            try:
-                img = bgremove.remove_background(img)
-            except Exception as e:  # noqa: BLE001
-                raise HTTPException(500, f"Xoá nền thất bại: {type(e).__name__}")
-            bg_ms = round((time.perf_counter() - tb) * 1000, 1)
+        img, use_bg, bg_ms = _maybe_remove_bg(img, remove_bg)
         vec = S("embedder").embed_image(img)
         auto = None
         used = category
@@ -108,6 +115,33 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
             "count": len(results),
             "results": results,
             "model": S("embedder").name,
+            "took_ms": round((time.perf_counter() - t0) * 1000, 1),
+            "score_type": "cosine",
+            "remove_bg": use_bg,
+            "remove_bg_ms": bg_ms,
+        }
+
+    @app.post("/api/search_web")
+    async def search_web_api(file: UploadFile = File(...), query: str = Form(""),
+                             top_k: int = Form(20, ge=1, le=32),
+                             remove_bg: bool | None = Form(None)):
+        t0 = time.perf_counter()
+        if not config.SERPAPI_KEY:
+            raise HTTPException(503, "Chưa cấu hình SERPAPI_KEY trong .env.")
+        img = await _read_upload(file)
+        img, use_bg, bg_ms = _maybe_remove_bg(img, remove_bg)
+        emb = S("embedder")
+        vec = emb.embed_image(img)
+        q = query.strip() or websearch.guess_query(emb, vec, S("conn"), S("index"))
+        try:
+            results = websearch.search_web(emb, vec, q, config.SERPAPI_KEY, top_k)
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(502, f"Tìm kiếm trên Web thất bại: {e}")
+        return {
+            "query_used": q,
+            "count": len(results),
+            "results": results,
+            "model": emb.name,
             "took_ms": round((time.perf_counter() - t0) * 1000, 1),
             "score_type": "cosine",
             "remove_bg": use_bg,

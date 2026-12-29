@@ -39,6 +39,25 @@ export interface SearchResponse {
   remove_bg_ms?: number | null;
 }
 
+export interface WebProduct {
+  title: string;
+  thumb_url: string;
+  image_url: string;
+  source_url: string;
+  source: string;
+  score: number;
+}
+
+export interface WebSearchResponse {
+  query_used: string;
+  count: number;
+  results: WebProduct[];
+  model: string;
+  took_ms: number;
+  remove_bg?: boolean;
+  remove_bg_ms?: number | null;
+}
+
 export interface Filters {
   colours: string[];
   genders: string[];

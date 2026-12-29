@@ -1,4 +1,4 @@
-﻿# PROGRESS
+# PROGRESS
 
 ## Đã xong (tất cả giai đoạn + phần bổ sung)
 - GĐ0: khảo sát, RTX 3060 CUDA (`torch==2.5.1+cu121`, `torch.cuda.is_available() == True`), venv Python 3.10

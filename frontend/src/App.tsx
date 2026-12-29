@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getCategories, getHealth, getSamples, searchImage } from "./api";
+import { getCategories, getHealth, getSamples, searchImage, searchWeb } from "./api";
 import Cropper from "./components/Cropper";
 import ProductCard from "./components/ProductCard";
 import ProductModal from "./components/ProductModal";
 import Uploader from "./components/Uploader";
-import type { Category, Product, SearchResponse } from "./types";
+import type { Category, Product, SearchResponse, WebSearchResponse } from "./types";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -19,6 +19,10 @@ export default function App() {
   const [topK, setTopK] = useState(20);
   const [removeBg, setRemoveBg] = useState(false);
   const [bgAvailable, setBgAvailable] = useState(true);
+  const [mode, setMode] = useState<"local" | "web">("local");
+  const [webAvailable, setWebAvailable] = useState(false);
+  const [webQuery, setWebQuery] = useState("");
+  const [webResp, setWebResp] = useState<WebSearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [resp, setResp] = useState<SearchResponse | null>(null);
@@ -33,6 +37,7 @@ export default function App() {
       .then((h) => {
         setRemoveBg(h.remove_bg_default);
         setBgAvailable(h.remove_bg_available);
+        setWebAvailable(h.web_search_available);
       })
       .catch(() => undefined);
   }, []);
@@ -43,6 +48,7 @@ export default function App() {
     if (f.size > MAX_BYTES) return setError("Ảnh vượt quá 10 MB.");
     setFile(f);
     setResp(null);
+    setWebResp(null);
     setColour("");
     setGender("");
   }, []);
@@ -70,12 +76,21 @@ export default function App() {
     setError("");
     try {
       const cropped = getCrop.current ? await getCrop.current() : null;
-      const r = await searchImage(cropped ?? file, category, topK, removeBg);
-      setResp(r);
-      setColour("");
-      setGender("");
+      const blob = cropped ?? file;
+      if (mode === "web") {
+        const wr = await searchWeb(blob, webQuery, topK, removeBg);
+        setWebResp(wr);
+        setResp(null);
+      } else {
+        const r = await searchImage(blob, category, topK, removeBg);
+        setResp(r);
+        setWebResp(null);
+        setColour("");
+        setGender("");
+      }
     } catch (e) {
       setResp(null);
+      setWebResp(null);
       setError((e as Error).message);
     } finally {
       setLoading(false);
@@ -115,20 +130,63 @@ export default function App() {
           </div>
           <div>
             <h2 className="mb-3 font-semibold">2. Tuỳ chọn tìm kiếm</h2>
-            <label className="block text-sm font-medium">Danh mục</label>
-            <select
-              data-testid="category"
-              className="mt-1 w-full rounded-lg border px-3 py-2"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-            >
-              <option value="auto">Tự động (đoán danh mục)</option>
-              {categories.map((c) => (
-                <option key={c.name} value={c.name}>
-                  {c.name} ({c.count})
-                </option>
-              ))}
-            </select>
+            <div className="mb-4 grid grid-cols-2 gap-2 rounded-lg bg-gray-100 p-1 text-sm">
+              <button
+                type="button"
+                data-testid="mode-local"
+                onClick={() => setMode("local")}
+                className={`rounded-md py-2 font-medium transition ${
+                  mode === "local" ? "bg-white text-brand-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Trong kho (nhanh)
+              </button>
+              <button
+                type="button"
+                data-testid="mode-web"
+                disabled={!webAvailable}
+                title={webAvailable ? "Tìm trên Google Images và chấm điểm bằng AI" : "Chưa cấu hình SERPAPI_KEY"}
+                onClick={() => setMode("web")}
+                className={`rounded-md py-2 font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                  mode === "web" ? "bg-white text-brand-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Trên Web (Google + AI)
+              </button>
+            </div>
+            {mode === "local" ? (
+              <>
+                <label className="block text-sm font-medium">Danh mục</label>
+                <select
+                  data-testid="category"
+                  className="mt-1 w-full rounded-lg border px-3 py-2"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                >
+                  <option value="auto">Tự động (đoán danh mục)</option>
+                  {categories.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name} ({c.count})
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <>
+                <label className="block text-sm font-medium">Từ khoá gợi ý (tuỳ chọn)</label>
+                <input
+                  type="text"
+                  data-testid="web-query"
+                  value={webQuery}
+                  onChange={(e) => setWebQuery(e.target.value)}
+                  placeholder="Để trống AI tự đoán (vd: nike air max 97 white red)"
+                  className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Mất ~2–5 giây để tải ảnh từ web và xếp hạng lại bằng SigLIP2.
+                </p>
+              </>
+            )}
             <label className="mt-4 block text-sm font-medium">Số kết quả</label>
             <select
               data-testid="topk"
@@ -224,7 +282,60 @@ export default function App() {
           </section>
         )}
 
-        {!loading && !resp && !error && (
+        {!loading && webResp && (
+          <section className="mt-6" data-testid="web-results">
+            <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <h2 className="text-lg font-semibold">Kết quả trên Web ({webResp.count})</h2>
+              <span className="rounded-full bg-orange-100 px-3 py-1 text-brand-700">
+                Từ khoá: {webResp.query_used}
+              </span>
+              <span className="text-gray-500">
+                {webResp.took_ms} ms{webResp.remove_bg ? " · đã xoá nền" : ""}
+              </span>
+            </div>
+            {webResp.results.length === 0 ? (
+              <p className="rounded-lg bg-white p-8 text-center text-gray-500">
+                Không tải được kết quả nào từ web. Hãy thử thêm từ khoá cụ thể hơn.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                {webResp.results.map((p, idx) => (
+                  <a
+                    key={idx}
+                    href={p.source_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group overflow-hidden rounded-xl border bg-white text-left shadow-sm transition hover:shadow-md"
+                  >
+                    <div className="relative aspect-square overflow-hidden bg-gray-100">
+                      <img
+                        src={p.thumb_url}
+                        alt={p.title}
+                        loading="lazy"
+                        className="h-full w-full object-contain transition group-hover:scale-105"
+                      />
+                      <span
+                        title="Độ tương đồng cosine giữa vector ảnh (không phải độ chính xác)"
+                        className="absolute right-2 top-2 rounded-full bg-black/70 px-2 py-0.5 text-xs font-medium text-white"
+                      >
+                        {(p.score * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="p-3">
+                      <p className="line-clamp-2 min-h-[2.5rem] text-sm font-medium">{p.title}</p>
+                      <p className="mt-1 truncate text-xs text-brand-700">{p.source || "Xem trang nguồn"} ↗</p>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            )}
+            <p className="mt-3 text-xs text-gray-400">
+              % là độ tương đồng cosine giữa vector ảnh, không phải độ chính xác. Model: {webResp.model}
+            </p>
+          </section>
+        )}
+
+        {!loading && !resp && !webResp && !error && (
           <p className="mt-10 text-center text-gray-500">Hãy tải lên một ảnh sản phẩm để bắt đầu tìm kiếm.</p>
         )}
       </main>
