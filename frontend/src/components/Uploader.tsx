@@ -34,13 +34,32 @@ export default function Uploader({ samples, onFile }: Props) {
           const f = e.dataTransfer.files?.[0];
           if (f) onFile(f);
         }}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition ${
-          drag ? "border-brand-500 bg-brand-50" : "border-gray-300 bg-white hover:border-brand-500"
+        className={`group flex min-h-[260px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-8 text-center transition-all duration-200 ${
+          drag
+            ? "scale-[1.01] border-orange-500 bg-orange-50/70 shadow-inner"
+            : "border-slate-200 bg-slate-50/60 hover:border-orange-400 hover:bg-orange-50/30"
         }`}
       >
-        <div className="text-4xl">📷</div>
-        <p className="mt-2 font-medium">Kéo thả ảnh vào đây, bấm để chọn file, hoặc dán ảnh (Ctrl+V)</p>
-        <p className="mt-1 text-sm text-gray-500">JPG, PNG, WEBP · tối đa 10 MB</p>
+        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-md shadow-orange-500/20 transition-transform duration-200 group-hover:scale-105">
+          <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+            />
+          </svg>
+        </div>
+        <p className="text-sm font-semibold text-slate-800 sm:text-base">
+          Kéo thả ảnh vào đây hoặc <span className="text-orange-600 underline decoration-orange-300 underline-offset-2">chọn từ máy</span>
+        </p>
+        <p className="mt-1.5 text-xs text-slate-500">Hỗ trợ dán trực tiếp từ clipboard (Ctrl + V)</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+          {["JPG", "PNG", "WEBP", "Tối đa 10 MB"].map((tag) => (
+            <span key={tag} className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-medium text-slate-500 ring-1 ring-slate-200/80">
+              {tag}
+            </span>
+          ))}
+        </div>
         <input
           ref={input}
           type="file"
@@ -56,14 +75,14 @@ export default function Uploader({ samples, onFile }: Props) {
       </div>
       {samples.length > 0 && (
         <div className="mt-4">
-          <p className="mb-2 text-sm text-gray-600">Hoặc thử với ảnh mẫu:</p>
+          <p className="mb-2 text-xs font-medium text-slate-500">Hoặc thử nhanh với ảnh mẫu:</p>
           <div className="flex flex-wrap gap-2">
             {samples.map((s) => (
               <button
                 key={s.id}
                 onClick={() => useSample(s)}
                 title={s.name}
-                className="h-16 w-16 overflow-hidden rounded-lg border bg-white hover:ring-2 hover:ring-brand-500"
+                className="h-14 w-14 overflow-hidden rounded-xl border border-slate-200 bg-white transition hover:ring-2 hover:ring-orange-500"
               >
                 <img src={s.thumb_url} alt={s.name} className="h-full w-full object-cover" />
               </button>

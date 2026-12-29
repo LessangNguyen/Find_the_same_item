@@ -1,4 +1,4 @@
-﻿# Chạy web một lệnh: .\run.ps1   (cổng mặc định 8000; đổi bằng -Port)
+# Chạy web một lệnh: .\run.ps1   (cổng mặc định 8000; đổi bằng -Port)
 param([int]$Port = 8000)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
