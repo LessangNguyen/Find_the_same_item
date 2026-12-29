@@ -10,7 +10,7 @@ import httpx
 import numpy as np
 from PIL import Image
 
-from . import imageio
+from . import imageio, vlm
 from .indexing import SearchIndex
 
 COLORS = ["black", "white", "red", "blue", "green", "yellow", "pink", "purple", "orange", "brown", "grey", "beige", "silver", "gold"]
@@ -38,8 +38,9 @@ def _top_colors(embedder, vec: np.ndarray) -> list[str]:
     return out
 
 
-def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query: str = "") -> str:
-    """Tạo câu query Google Images: giữ từ khoá người dùng, nếu ngắn (<=2 từ) thì ghép thêm màu đoán từ ảnh."""
+def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query: str = "",
+                img: Image.Image | None = None) -> str:
+    """Tạo câu query Google Images: giữ từ khoá người dùng; nếu trống ưu tiên VLM (nhận diện đúng mẫu), fallback về SigLIP2."""
     uq = user_query.strip()
     if uq:
         words = uq.lower().split()
@@ -48,6 +49,14 @@ def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query:
             if cols:
                 return f"{uq} {' '.join(cols)}"
         return uq
+
+    if img is not None:
+        try:
+            q = vlm.describe(img)
+            if q:
+                return q
+        except Exception:
+            pass
 
     cols = _top_colors(embedder, vec)
     i_vecs = embedder.embed_texts([f"a product photo of {it}" for it in ITEMS])

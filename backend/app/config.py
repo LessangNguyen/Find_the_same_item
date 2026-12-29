@@ -42,6 +42,7 @@ FRONTEND_DIST = Path(os.getenv("FRONTEND_DIST", ROOT / "frontend" / "dist"))
 EMBEDDER = os.getenv("EMBEDDER", "siglip2")  # siglip2 | clip | dinov2
 REMOVE_BG_DEFAULT = os.getenv("REMOVE_BG_DEFAULT", "false").lower() in ("1", "true", "yes")
 SERPAPI_KEY = os.getenv("SERPAPI_KEY", "").strip()
+USE_VLM = os.getenv("USE_VLM", "auto").lower()  # auto | true | false
 MAX_UPLOAD_MB = 10
 ALLOWED_TYPES = {"JPEG", "PNG", "WEBP"}
 AUTO_NEIGHBORS = 20

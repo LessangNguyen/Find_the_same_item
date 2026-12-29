@@ -9,7 +9,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import bgremove, config, db, imageio, search as svc, websearch
+from . import bgremove, config, db, imageio, search as svc, vlm, websearch
 from .indexing import SearchIndex
 
 MAX_BYTES = config.MAX_UPLOAD_MB * 1024 * 1024
@@ -27,6 +27,8 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
         else:
             from .embedder import Embedder
             app.state.embedder = Embedder(config.EMBEDDER)
+            if config.SERPAPI_KEY:
+                vlm.load()  # nạp sẵn Qwen2.5-VL nếu có GPU >= 10GB VRAM
         yield
 
     app = FastAPI(title="Tìm sản phẩm bằng hình ảnh", lifespan=lifespan)
@@ -132,7 +134,7 @@ def create_app(embedder=None, index: SearchIndex | None = None, conn=None) -> Fa
         img, use_bg, bg_ms = _maybe_remove_bg(img, remove_bg)
         emb = S("embedder")
         vec = emb.embed_image(img)
-        q = websearch.build_query(emb, vec, S("conn"), S("index"), query)
+        q = websearch.build_query(emb, vec, S("conn"), S("index"), query, img=img)
         try:
             results = websearch.search_web(emb, vec, q, config.SERPAPI_KEY, top_k)
         except Exception as e:  # noqa: BLE001
