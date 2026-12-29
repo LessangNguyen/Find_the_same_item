@@ -13,15 +13,15 @@ from PIL import Image
 from . import imageio
 from .indexing import SearchIndex
 
-COLORS = ["black", "white", "red", "blue", "green", "yellow", "pink", "purple", "orange", "brown", "grey", "beige"]
+COLORS = ["black", "white", "red", "blue", "green", "yellow", "pink", "purple", "orange", "brown", "grey", "beige", "silver", "gold"]
 ITEMS = [
-    "high top basketball sneakers", "low top retro sneakers", "running athletic shoes",
+    "high top basketball sneakers", "high top canvas sneakers", "low top retro sneakers", "running athletic sneakers",
     "leather dress shoes", "loafers", "sandals", "boots",
-    "t-shirt", "polo shirt", "button shirt", "hoodie sweatshirt", "jacket coat",
+    "t-shirt", "polo shirt", "button shirt", "hoodie sweatshirt", "denim jacket", "leather jacket", "winter coat",
     "jeans", "trousers pants", "shorts", "dress", "skirt",
-    "handbag purse", "backpack", "wallet", "watch", "sunglasses", "cap hat", "belt",
+    "leather tote handbag", "crossbody bag", "backpack", "wallet",
+    "stainless steel wristwatch", "leather strap wristwatch", "aviator sunglasses", "wayfarer sunglasses", "cap hat", "belt",
 ]
-BRANDS = ["Nike", "Air Jordan", "Adidas", "New Balance", "Puma", "Converse", "Vans", "Asics", "Reebok"]
 MAX_CANDIDATES = 60
 
 
@@ -32,20 +32,9 @@ def _top_colors(embedder, vec: np.ndarray) -> list[str]:
     scores = (c_vecs @ vec).tolist()
     ranked = sorted(zip(COLORS, scores), key=lambda t: -t[1])
     out = [ranked[0][0]]
-    if len(ranked) > 1 and ranked[1][1] >= ranked[0][1] - 0.03:
+    if len(ranked) > 1 and ranked[1][1] >= ranked[0][1] - 0.015:
         out.append(ranked[1][0])
     return out
-
-
-def _guess_brand(embedder, vec: np.ndarray) -> str:
-    b_vecs = embedder.embed_texts([f"a {b} product" for b in BRANDS])
-    if b_vecs is None:
-        return ""
-    scores = (b_vecs @ vec).tolist()
-    best_i = int(np.argmax(scores))
-    # Chỉ gắn tên hãng nếu điểm trội hơn rõ rệt so với mức trung bình
-    avg = sum(scores) / len(scores)
-    return BRANDS[best_i] if scores[best_i] - avg >= 0.025 else ""
 
 
 def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query: str = "") -> str:
@@ -63,9 +52,9 @@ def build_query(embedder, vec: np.ndarray, conn, index: SearchIndex, user_query:
     i_vecs = embedder.embed_texts([f"a product photo of {it}" for it in ITEMS])
     if cols and i_vecs is not None:
         it = ITEMS[int(np.argmax(i_vecs @ vec))]
-        brand = _guess_brand(embedder, vec)
-        parts = [p for p in (brand, *cols, it) if p]
-        return " ".join(parts)
+        # Tránh lặp màu nếu item đã có màu/chất liệu (vd silver + stainless steel)
+        used = [c for c in cols if c not in it]
+        return " ".join([*used, it])
     ids, _ = index.search(vec, "all", 1)
     if len(ids):
         r = conn.execute("SELECT colour, article_type FROM products WHERE id=?", (int(ids[0]),)).fetchone()
@@ -86,11 +75,19 @@ def _fetch_one(url: str) -> Image.Image | None:
 
 
 def search_web(embedder, query_vec: np.ndarray, query_text: str, api_key: str, top_k: int = 20) -> list[dict]:
-    r = httpx.get(
-        "https://serpapi.com/search.json",
-        params={"engine": "google_images", "q": query_text, "api_key": api_key, "hl": "en", "gl": "us"},
-        timeout=15.0,
-    )
+    r = None
+    for attempt in range(2):
+        try:
+            r = httpx.get(
+                "https://serpapi.com/search.json",
+                params={"engine": "google_images", "q": query_text, "api_key": api_key, "hl": "en", "gl": "us"},
+                timeout=25.0,
+            )
+            break
+        except httpx.TimeoutException:
+            if attempt == 1:
+                raise
+    assert r is not None
     if r.status_code != 200:
         raise RuntimeError(f"SerpAPI trả lỗi HTTP {r.status_code}")
     data = r.json()
